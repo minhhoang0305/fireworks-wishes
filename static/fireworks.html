@@ -904,30 +904,95 @@
       src.start(now);
     }
 
-    // ===================== SCENE STARS & CITY LIGHTS =====================
+    // ===================== SCENE STARS, CITY SKYLINE & FERRIS WHEEL =====================
     let stars = [];
     let cityLights = [];
+    let buildings = [];
+    let ferris = { cx: 0, cy: 0, r: 65 };
 
     function initBackdrop() {
       stars = [];
-      for (let i = 0; i < 140; i++) {
+      for (let i = 0; i < 150; i++) {
         stars.push({
           x: Math.random() * W,
-          y: Math.random() * (HORIZON - 24),
+          y: Math.random() * (HORIZON - 36),
           r: 0.5 + Math.random() * 1.4,
           phase: Math.random() * Math.PI * 2,
           speed: 0.8 + Math.random() * 2.2,
           ch: Math.random() < 0.25 ? "+" : ".",
         });
       }
+
+      // Build procedural high-rise city skyline (taller clusters on left & right, open valley in center)
+      buildings = [];
+      const maxH = Math.min(175, HORIZON * 0.34);
+      let bx = -6;
+      let bSeed = 1337;
+      const rand = () => {
+        bSeed = (bSeed * 16807) % 2147483647;
+        return (bSeed - 1) / 2147483646;
+      };
+
+      while (bx < W + 24) {
+        const bw = Math.floor(24 + rand() * 34);
+        const nx = (bx + bw / 2) / Math.max(1, W);
+        // Slightly lower in center (0.42..0.60) so firework launch shines clearly
+        const valley = 1.0 - 0.35 * Math.exp(-Math.pow((nx - 0.48) / 0.16, 2));
+        // Keep space behind the Ferris wheel on the right (~0.76..0.90) slightly lower so the wheel stands out
+        const wheelGap = 1.0 - 0.42 * Math.exp(-Math.pow((nx - 0.83) / 0.09, 2));
+        const bh = Math.floor((36 + rand() * (maxH - 36)) * valley * wheelGap);
+
+        const hasAntenna = bh > maxH * 0.52 && rand() < 0.52;
+        const antennaH = hasAntenna ? Math.floor(14 + rand() * 22) : 0;
+        const hasRedBeacon = hasAntenna || (bh > maxH * 0.62 && rand() < 0.45);
+
+        // Pre-generate lit window grid inside each skyscraper
+        const wins = [];
+        const cols = Math.max(2, Math.floor((bw - 8) / 6));
+        const rows = Math.max(3, Math.floor((bh - 12) / 8));
+        const winPalette = ["#ffe39e", "#ffd078", "#fff4d6", "#a8dcff", "#ffb36b"];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (rand() < 0.48) {
+              wins.push({
+                rx: 5 + c * ((bw - 10) / Math.max(1, cols - 0.5)),
+                ry: 7 + r * ((bh - 14) / Math.max(1, rows)),
+                col: winPalette[Math.floor(rand() * winPalette.length)],
+                phase: rand() * Math.PI * 2,
+                twinkle: rand() < 0.18,
+              });
+            }
+          }
+        }
+
+        buildings.push({
+          x: bx,
+          w: bw,
+          h: bh,
+          antennaH,
+          hasRedBeacon,
+          beaconPhase: rand() * Math.PI * 2,
+          wins,
+        });
+        bx += bw + Math.floor(2 + rand() * 6);
+      }
+
+      // Illuminated Rotating Ferris Wheel on the right side of the skyline
+      const wheelR = Math.min(82, Math.max(46, HORIZON * 0.155));
+      ferris = {
+        cx: W * 0.83,
+        cy: HORIZON - wheelR - 18,
+        r: wheelR,
+      };
+
       cityLights = [];
-      const count = Math.floor(W / 6);
+      const count = Math.floor(W / 7);
       for (let i = 0; i < count; i++) {
         cityLights.push({
-          x: (i / count) * W + (Math.random() - 0.5) * 5,
-          y: HORIZON - 2 - Math.random() * 10,
-          r: 1.0 + Math.random() * 1.8,
-          col: Math.random() < 0.72 ? "#ffd99a" : Math.random() < 0.5 ? "#fff4dc" : "#ff9f5a",
+          x: (i / count) * W + (Math.random() - 0.5) * 4,
+          y: HORIZON - 2 - Math.random() * 5,
+          r: 0.9 + Math.random() * 1.5,
+          col: Math.random() < 0.65 ? "#ffd99a" : Math.random() < 0.5 ? "#8be9fd" : "#ff8fab",
           phase: Math.random() * Math.PI * 2,
         });
       }
@@ -1210,13 +1275,13 @@
       }
     }
 
-    // ===================== DRAW SUSPENSION BRIDGE WATERFRONT =====================
+    // ===================== DRAW CITY SKYLINE, FERRIS WHEEL & WATERFRONT =====================
     function drawWaterfront(t) {
-      // Sky subtle deep midnight gradient
+      // Sky deep midnight gradient
       const sg = sctx.createLinearGradient(0, 0, 0, HORIZON);
-      sg.addColorStop(0, "#03060d");
-      sg.addColorStop(0.65, "#071020");
-      sg.addColorStop(1, "#0d1a2e");
+      sg.addColorStop(0, "#02050c");
+      sg.addColorStop(0.62, "#060e1f");
+      sg.addColorStop(1, "#0d1b33");
       sctx.fillStyle = sg;
       sctx.fillRect(0, 0, W, HORIZON);
 
@@ -1236,39 +1301,160 @@
         }
       }
 
-      // Suspension bridge towers & cables silhouette (inspired by leo.code.art)
+      // 1. High-Rise City Skyline (dark silhouettes + luminous outlines + lit windows + red beacons)
       sctx.save();
-      sctx.strokeStyle = "#162133";
-      sctx.fillStyle = "#0a111e";
-      const t1 = W * 0.24, t2 = W * 0.76;
-      const towerH = Math.min(135, HORIZON * 0.26);
-      const deckY = HORIZON - 14;
+      for (const b of buildings) {
+        const topY = HORIZON - b.h;
+        // Building body
+        sctx.fillStyle = "#070e1c";
+        sctx.fillRect(b.x, topY, b.w, b.h);
 
-      // Bridge towers
-      for (const tx of [t1, t2]) {
-        sctx.fillRect(tx - 6, HORIZON - towerH, 12, towerH);
-        sctx.fillRect(tx - 11, HORIZON - towerH + 18, 22, 5);
-        sctx.fillRect(tx - 10, HORIZON - towerH + 52, 20, 5);
-        // Red aviation beacon on top
-        sctx.fillStyle = "#ff4d5a";
-        sctx.beginPath();
-        sctx.arc(tx, HORIZON - towerH - 2, 2.2, 0, Math.PI * 2);
-        sctx.fill();
-        sctx.fillStyle = "#0a111e";
+        // Crisp glowing architectural wireframe outline (matching reference photo!)
+        sctx.strokeStyle = "rgba(115, 165, 235, 0.34)";
+        sctx.lineWidth = 1;
+        sctx.strokeRect(b.x + 0.5, topY + 0.5, b.w - 1, b.h);
+
+        // Rooftop spire / antenna
+        if (b.antennaH > 0) {
+          const ax = b.x + b.w * 0.5;
+          sctx.strokeStyle = "rgba(130, 175, 235, 0.42)";
+          sctx.beginPath();
+          sctx.moveTo(ax, topY);
+          sctx.lineTo(ax, topY - b.antennaH);
+          sctx.stroke();
+        }
+
+        // Blinking red aviation warning light on tallest roofs/antennas
+        if (b.hasRedBeacon) {
+          const blink = 0.45 + 0.55 * Math.sin(t * 2.8 + b.beaconPhase);
+          const bx = b.x + b.w * 0.5;
+          const by = topY - b.antennaH;
+          sctx.fillStyle = `rgba(255, 72, 88, ${blink})`;
+          sctx.beginPath();
+          sctx.arc(bx, by, 2.0, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = `rgba(255, 72, 88, ${blink * 0.25})`;
+          sctx.beginPath();
+          sctx.arc(bx, by, 5.5, 0, Math.PI * 2);
+          sctx.fill();
+        }
+
+        // Lit apartment/office windows
+        for (const w of b.wins) {
+          const alpha = w.twinkle ? (0.45 + 0.55 * Math.sin(t * 3.5 + w.phase)) : 0.78;
+          sctx.fillStyle = w.col;
+          sctx.globalAlpha = alpha;
+          if (asciiMode) {
+            sctx.font = "8px Consolas, monospace";
+            sctx.fillText(":", b.x + w.rx, topY + w.ry);
+          } else {
+            sctx.fillRect(b.x + w.rx, topY + w.ry, 2.2, 3.2);
+          }
+        }
+        sctx.globalAlpha = 1;
       }
 
-      // Main suspension cables
+      // 2. Illuminated Rotating Ferris Wheel (Đu quay lung linh bên phải)
+      const { cx, cy, r } = ferris;
+      const rot = t * 0.14;
+      const cabinCount = 16;
+      const wheelColors = ["#ff5c8a", "#ffd166", "#5ce1e6", "#7bf1a8", "#c77dff", "#ff9f1c"];
+
+      // A-frame support legs down to the waterfront
+      sctx.strokeStyle = "rgba(135, 180, 240, 0.42)";
       sctx.lineWidth = 2;
       sctx.beginPath();
-      sctx.moveTo(0, deckY - 6);
-      sctx.quadraticCurveTo(t1 * 0.5, deckY - 8, t1, HORIZON - towerH + 6);
-      sctx.quadraticCurveTo(W * 0.5, deckY - 12, t2, HORIZON - towerH + 6);
-      sctx.quadraticCurveTo(t2 + (W - t2) * 0.5, deckY - 8, W, deckY - 6);
+      sctx.moveTo(cx, cy);
+      sctx.lineTo(cx - r * 0.46, HORIZON);
+      sctx.moveTo(cx, cy);
+      sctx.lineTo(cx + r * 0.46, HORIZON);
       sctx.stroke();
 
-      // Bridge deck & waterfront shoreline
-      sctx.fillStyle = "#070c16";
-      sctx.fillRect(0, deckY, W, 16);
+      // Rotating spokes
+      sctx.strokeStyle = "rgba(145, 195, 255, 0.28)";
+      sctx.lineWidth = 1;
+      for (let i = 0; i < cabinCount; i++) {
+        const a = rot + (i / cabinCount) * Math.PI * 2;
+        sctx.beginPath();
+        sctx.moveTo(cx, cy);
+        sctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        sctx.stroke();
+      }
+
+      // Concentric glowing rims
+      sctx.strokeStyle = "rgba(170, 215, 255, 0.48)";
+      sctx.lineWidth = 1.6;
+      sctx.beginPath();
+      sctx.arc(cx, cy, r, 0, Math.PI * 2);
+      sctx.stroke();
+      sctx.strokeStyle = "rgba(140, 190, 250, 0.30)";
+      sctx.lineWidth = 1;
+      sctx.beginPath();
+      sctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+      sctx.stroke();
+
+      // Center glowing hub
+      sctx.fillStyle = "#ffe599";
+      sctx.beginPath();
+      sctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      sctx.fill();
+
+      // Colorful sparkling cabin lights around the Ferris wheel rim!
+      for (let i = 0; i < cabinCount; i++) {
+        const a = rot + (i / cabinCount) * Math.PI * 2;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        const col = wheelColors[i % wheelColors.length];
+        const pulse = 0.72 + 0.28 * Math.sin(t * 4.2 + i * 0.9);
+
+        // Soft halo
+        sctx.fillStyle = col;
+        sctx.globalAlpha = 0.26 * pulse;
+        sctx.beginPath();
+        sctx.arc(px, py, 6.5, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Bright cabin bulb
+        sctx.globalAlpha = 0.95 * pulse;
+        sctx.beginPath();
+        sctx.arc(px, py, 2.3, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      sctx.globalAlpha = 1;
+
+      // 3. Festive Scalloped Waterfront Light Arches along the shoreline (như trong ảnh!)
+      const archCount = Math.max(4, Math.round(W / 185));
+      const archW = W / archCount;
+      const archCols = ["#ffd166", "#ff5c8a", "#5ce1e6", "#7bf1a8", "#ffffff"];
+      for (let aIdx = 0; aIdx < archCount; aIdx++) {
+        const x0 = aIdx * archW;
+        const x1 = x0 + archW;
+        const midX = (x0 + x1) * 0.5;
+        const peakY = HORIZON - 24;
+
+        sctx.strokeStyle = "rgba(130, 185, 255, 0.28)";
+        sctx.lineWidth = 1.2;
+        sctx.beginPath();
+        sctx.moveTo(x0, HORIZON - 2);
+        sctx.quadraticCurveTo(midX, peakY - 12, x1, HORIZON - 2);
+        sctx.stroke();
+
+        // Tiny festive bulbs along each arch
+        const bulbs = 11;
+        for (let b = 1; b < bulbs; b++) {
+          const u = b / bulbs;
+          const bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * midX + u * u * x1;
+          const by = (1 - u) * (1 - u) * (HORIZON - 2) + 2 * (1 - u) * u * (peakY - 12) + u * u * (HORIZON - 2);
+          const col = archCols[(aIdx * 3 + b) % archCols.length];
+          const tw = 0.55 + 0.45 * Math.sin(t * 3.8 + aIdx + b * 0.7);
+          sctx.fillStyle = col;
+          sctx.globalAlpha = tw * 0.9;
+          sctx.beginPath();
+          sctx.arc(bx, by, 1.5, 0, Math.PI * 2);
+          sctx.fill();
+        }
+      }
+      sctx.globalAlpha = 1;
       sctx.restore();
 
       // Warm city lights strip along the horizon

@@ -86,40 +86,72 @@
       border-color: rgba(255, 195, 195, 0.35);
       color: #fff;
     }
-    /* Hidden Left Settings Menu Drawer */
+    /* Hidden Left Settings Menu Drawer (Fragma UI Optic Liquid Glass) */
+    .optic-host {
+      isolation: isolate;
+    }
+    .optic-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: -1;
+      box-shadow:
+        inset 1px 1.3px 1px #fffffff0,
+        inset -1px -1px 1px #ffffffa6,
+        inset 2px -2px 3px #fff5,
+        inset -3px 3px 6px #fff2,
+        0 2px 4px #1323481c,
+        0 18px 38px -6px #070d1f88;
+    }
+    .optic-ripple-clip {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: inherit;
+    }
+    .optic-ripple {
+      position: absolute;
+      opacity: 0;
+      width: 145%;
+      aspect-ratio: 1;
+      background: radial-gradient(closest-side, #ffffff22 20%, transparent 54%, #e2ffff77 66%, #ffffff12 69%, transparent 79%);
+    }
+
     .menu-drawer {
       position: fixed;
       top: 16px;
       left: 16px;
       bottom: 16px;
-      width: min(360px, calc(100vw - 32px));
+      width: min(350px, calc(100vw - 32px));
       z-index: 35;
-      background: linear-gradient(160deg, rgba(12, 19, 36, 0.94) 0%, rgba(6, 10, 20, 0.97) 100%);
-      border: 1px solid rgba(247, 208, 112, 0.28);
-      backdrop-filter: blur(20px);
-      border-radius: 22px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+      border-radius: 26px;
       display: flex;
       flex-direction: column;
       transform: translateX(calc(-100% - 40px));
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.36s cubic-bezier(0.23, 1.12, 0.45, 1);
+      text-shadow: 0 1px 4px rgba(7, 13, 30, 0.45);
     }
     .menu-drawer.open { transform: translateX(0); }
     .menu-title {
-      font-size: 0.95rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      color: #f7d070;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffe2ae;
       display: flex;
       align-items: center;
       gap: 8px;
     }
     .menu-sec-label {
-      font-size: 0.74rem;
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #f7d070;
-      margin: 14px 0 8px 0;
+      letter-spacing: 0.15em;
+      color: #ffe2ae;
+      margin: 18px 0 9px 0;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
     .menu-sec-label:first-child { margin-top: 0; }
     .setting-row {
@@ -194,8 +226,8 @@
       border-radius: 50%;
       transition: 0.2s;
     }
-    .switch input:checked + .slider { background: #d94148; }
-    .switch input:checked + .slider::before { transform: translateX(18px); }
+    .switch input:checked + .slider { background: #ffe2ae; }
+    .switch input:checked + .slider::before { transform: translateX(18px); background: #14100a; }
     .menu-actions-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -232,15 +264,11 @@
       bottom: 16px;
       width: min(410px, calc(100vw - 32px));
       z-index: 30;
-      background: linear-gradient(160deg, rgba(14, 22, 42, 0.94) 0%, rgba(7, 11, 22, 0.97) 100%);
-      border: 1px solid rgba(247, 208, 112, 0.30);
-      backdrop-filter: blur(20px);
-      border-radius: 22px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+      border-radius: 26px;
       display: flex;
       flex-direction: column;
       transform: translateX(calc(100% + 40px));
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.36s cubic-bezier(0.23, 1.12, 0.45, 1);
     }
     .drawer.open { transform: translateX(0); }
     .drawer-head {
@@ -461,112 +489,111 @@
 
   <header class="top-bar">
     <div style="display:flex; align-items:center; gap:10px; pointer-events:auto;">
-      <button class="btn" id="btnToggleMenu" title="Mở thanh Menu & Cài đặt">☰ Menu</button>
-      <a href="/" class="btn" title="Về trang chủ tạo View mới">🏠 Home</a>
+      <button class="btn" id="btnToggleMenu" title="Mở thanh Menu & Cài đặt">Menu</button>
+      <a href="/" class="btn" title="Về trang chủ tạo không gian mới">Trang chủ</a>
       <div class="brand" id="brandPill">
-        <h1 id="viewTitle">🎆 Pháo Hoa &amp; Ước Nguyện 2027</h1>
+        <h1 id="viewTitle">Pháo Hoa &amp; Ước Nguyện 2027</h1>
         <span id="viewSub">Nhấn lên bầu trời để bắn pháo hoa</span>
       </div>
     </div>
     <div class="nav-right">
-      <button class="btn" id="btnShareLink" title="Sao chép đường dẫn chia sẻ view này">🔗 ID: <span id="shareCodePill">tet-2027</span></button>
-      <button class="btn" id="btnOpenCreateModal">✨ Tạo View Riêng</button>
-      <button class="btn" id="btnOpenBook">📜 Sổ Ước Nguyện <span class="count-pill" id="nyCount">0</span></button>
-      <button class="btn primary" id="btnOpenWish">🏮 Gửi Ước Nguyện</button>
+      <button class="btn" id="btnShareLink" title="Sao chép đường dẫn chia sẻ view này">ID: <span id="shareCodePill">tet-2027</span></button>
+      <button class="btn" id="btnOpenCreateModal">Tạo View Riêng</button>
+      <button class="btn" id="btnOpenBook">Sổ Ước Nguyện <span class="count-pill" id="nyCount">0</span></button>
+      <button class="btn primary" id="btnOpenWish">Gửi Ước Nguyện</button>
     </div>
   </header>
 
   <div class="menu-backdrop" id="menuBackdrop"></div>
 
-  <!-- Hidden Slide-Out Settings Menu -->
-  <aside class="menu-drawer" id="menuDrawer">
+  <!-- Hidden Slide-Out Settings Menu (Liquid Glass Optic) -->
+  <aside class="menu-drawer optic-host" id="menuDrawer" data-optic="liquid" data-blur="8" data-tint="#0d142885">
     <div class="drawer-head">
-      <div class="menu-title">⚙️ Menu &amp; Cài đặt Pháo Hoa</div>
+      <div class="menu-title">Menu &amp; Cài đặt</div>
       <button class="icon-close" id="btnCloseMenu">✕</button>
     </div>
     <div class="drawer-body">
-      <div class="menu-sec-label">🌐 View Riêng &amp; Chia sẻ</div>
+      <div class="menu-sec-label">01 — Không gian &amp; chia sẻ</div>
       <div class="setting-stack" style="margin-bottom:10px;">
         <div class="s-head" style="margin-bottom:8px;">
-          <span>Mã view hiện tại</span>
-          <b id="menuCodeLabel" style="color:#f7d070; font-family:Consolas,monospace;">tet-2027</b>
+          <span>Mã ID hiện tại</span>
+          <b id="menuCodeLabel" style="color:#ffe2ae; font-family:Consolas,monospace;">tet-2027</b>
         </div>
-        <button type="button" class="btn" id="btnMenuCopyLink" style="width:100%; justify-content:center;">📋 Sao chép link chia sẻ view này</button>
+        <button type="button" class="btn" id="btnMenuCopyLink" style="width:100%; justify-content:center;">Sao chép link chia sẻ</button>
       </div>
 
       <form id="createViewForm" style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;">
         <input class="menu-input" id="inpOwnerName" type="text" maxlength="36" placeholder="Tên của bạn (tạo view riêng)..." required />
         <input class="menu-input" id="inpCustomTitle" type="text" maxlength="56" placeholder="Tiêu đề tùy chọn (vd: Tết nhà Minh 2027)" />
-        <button type="submit" class="btn primary" style="justify-content:center;">✨ Tạo View Riêng Của Tôi</button>
+        <button type="submit" class="btn primary" style="justify-content:center;">Tạo không gian riêng</button>
       </form>
 
       <div style="display:flex; gap:7px; margin-bottom:14px;">
-        <input class="menu-input" id="inpLookupCode" type="text" placeholder="Nhập mã view bạn bè..." />
-        <button type="button" class="btn" id="btnLookupView" style="white-space:nowrap;">🔎 Mở</button>
+        <input class="menu-input" id="inpLookupCode" type="text" placeholder="Nhập mã ID bạn bè..." />
+        <button type="button" class="btn" id="btnLookupView" style="white-space:nowrap;">Mở</button>
       </div>
 
-      <div class="menu-sec-label">✨ Bắn Pháo Hoa Tạo Chữ</div>
-      <form id="textFireForm" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+      <div class="menu-sec-label">02 — Pháo hoa tạo chữ</div>
+      <form id="textFireForm" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
         <input class="menu-input" id="inputFireText" type="text" maxlength="26" placeholder="VD: HAPPY NEW YEAR, BÌNH AN..." value="HAPPY NEW YEAR" />
         <div style="display:flex; gap:8px;">
           <select class="menu-select" id="selectTextColor" style="flex:1;">
-            <option value="gold">✨ Vàng Kim</option>
-            <option value="rainbow">🌈 Đa Sắc</option>
-            <option value="pink">💖 Hồng Ngọc</option>
-            <option value="cyan">💎 Xanh Băng</option>
+            <option value="gold">Vàng Kim Cổ Điển</option>
+            <option value="rainbow">Đa Sắc Lễ Hội</option>
+            <option value="pink">Hồng Ngọc Lãng Mạn</option>
+            <option value="cyan">Xanh Băng Bắc Cực</option>
           </select>
-          <button type="submit" class="btn primary" style="white-space:nowrap;">✨ Bắn Chữ</button>
+          <button type="submit" class="btn primary" style="white-space:nowrap;">Bắn chữ</button>
         </div>
       </form>
 
-      <div class="menu-sec-label">🎆 Hành động nhanh</div>
       <div class="menu-actions-grid">
-        <button type="button" class="btn primary" id="btnLaunchGrand" style="justify-content:center;">🎆 Bắn Loạt Lớn</button>
-        <button type="button" class="btn" id="btnMenuOpenWish" style="justify-content:center;">🏮 Viết Ước Nguyện</button>
+        <button type="button" class="btn primary" id="btnLaunchGrand" style="justify-content:center;">Bắn loạt lớn</button>
+        <button type="button" class="btn" id="btnMenuOpenWish" style="justify-content:center;">Viết ước nguyện</button>
       </div>
 
-      <div class="menu-sec-label">⚙️ Cài đặt hiển thị</div>
+      <div class="menu-sec-label">03 — Tùy chỉnh hiển thị</div>
 
       <div class="setting-row">
-        <span>🔁 Tự động bắn pháo hoa</span>
+        <span>Tự động bắn pháo hoa</span>
         <label class="switch"><input type="checkbox" id="chkAuto" checked /><span class="slider"></span></label>
       </div>
 
       <div class="setting-row">
-        <span>🔊 Âm thanh pháo hoa</span>
+        <span>Âm thanh pháo hoa</span>
         <label class="switch"><input type="checkbox" id="chkSound" /><span class="slider"></span></label>
       </div>
 
       <div class="setting-row">
-        <span>🏮 Hiện đèn trời ước nguyện</span>
+        <span>Hiển thị đèn trời</span>
         <label class="switch"><input type="checkbox" id="chkLanterns" checked /><span class="slider"></span></label>
       </div>
 
       <div class="setting-row">
-        <span>⌨️ Chế độ ASCII (leo.code.art)</span>
+        <span>Chế độ ký tự ASCII</span>
         <label class="switch"><input type="checkbox" id="chkAscii" /><span class="slider"></span></label>
       </div>
 
       <div class="setting-stack">
         <div class="s-head">
-          <span>💫 Độ lấp lánh kim tuyến</span>
-          <span id="lblSparkle" style="color:#f7d070; font-weight:700;">100%</span>
+          <span>Độ lấp lánh kim tuyến</span>
+          <span id="lblSparkle" style="color:#ffe2ae; font-weight:700;">100%</span>
         </div>
         <input type="range" id="rngSparkle" min="30" max="180" value="100" step="10" />
       </div>
 
       <div class="setting-stack">
         <div class="s-head">
-          <span>⏱️ Nhịp tự động bắn</span>
-          <span id="lblRate" style="color:#f7d070; font-weight:700;">3.5s</span>
+          <span>Nhịp tự động bắn</span>
+          <span id="lblRate" style="color:#ffe2ae; font-weight:700;">3.5s</span>
         </div>
         <input type="range" id="rngRate" min="1.5" max="6.5" value="3.5" step="0.5" />
       </div>
     </div>
   </aside>
 
-  <!-- Slide-over New Year Wish Drawer -->
-  <aside class="drawer" id="wishDrawer">
+  <!-- Slide-over New Year Wish Drawer (Liquid Glass Optic) -->
+  <aside class="drawer optic-host" id="wishDrawer" data-optic="liquid" data-blur="8" data-tint="#0d142888">
     <div class="drawer-head">
       <div class="drawer-tabs">
         <button class="dtab active" data-tab="form">🏮 Viết Ước Nguyện</button>
@@ -1680,7 +1707,7 @@
       }
 
       window.history.replaceState({}, "", `/v/${encodeURIComponent(currentViewCode)}`);
-      viewTitleEl.textContent = `🎆 ${currentViewData.title || "Pháo Hoa & Ước Nguyện"}`;
+      viewTitleEl.textContent = currentViewData.title || "Pháo Hoa & Ước Nguyện";
       shareCodePill.textContent = currentViewCode;
       menuCodeLabel.textContent = currentViewCode;
       if (currentViewData.default_text) inputFireText.value = currentViewData.default_text;
@@ -1942,6 +1969,110 @@
       autoInterval = Number(rngRate.value);
       lblRate.textContent = `${autoInterval.toFixed(1)}s`;
     });
+
+    // ================= OPTIC LIQUID-GLASS REFRACTION ENGINE (FRAGMA UI) =================
+    (function initOpticDrawers() {
+      const svgNS = "http://www.w3.org/2000/svg";
+      const lensMaps = new Map();
+      function buildLensMap(w, h, r) {
+        const key = `${w}/${h}/${r}`;
+        if (lensMaps.has(key)) return lensMaps.get(key);
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        const img = g.createImageData(w, h);
+        const bevel = Math.min(15, r * 0.72, w / 3, h / 3);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const u = x + 0.5 - w / 2, v = y + 0.5 - h / 2;
+            const a = Math.max(0, Math.abs(u) - w / 2 + r);
+            const b = Math.max(0, Math.abs(v) - h / 2 + r);
+            const d = Math.sqrt(a * a + b * b);
+            const f = Math.max(0, Math.min(1, (r - d) / bevel));
+            const gain = (124 * Math.pow(1 - f, 2)) / Math.max(0.01, d);
+            const i = 4 * (y * w + x);
+            img.data[i] = 128 - Math.sign(u) * a * gain;
+            img.data[i + 1] = 128 - Math.sign(v) * b * gain;
+            img.data[i + 3] = 255;
+          }
+        }
+        g.putImageData(img, 0, 0);
+        const url = c.toDataURL();
+        if (lensMaps.size >= 8) lensMaps.delete(lensMaps.keys().next().value);
+        lensMaps.set(key, url);
+        return url;
+      }
+
+      document.querySelectorAll(".optic-host").forEach((host, idx) => {
+        const blur = Number(host.dataset.blur || 8);
+        const tint = host.dataset.tint || "#0d142885";
+        const filterId = `fwOptic${idx + 1}`;
+        const layer = document.createElement("span");
+        layer.className = "optic-layer";
+        layer.setAttribute("aria-hidden", "true");
+        layer.style.background = `radial-gradient(ellipse 48% 50% at var(--glint,28%) -15%,#ffffff66,transparent),linear-gradient(152deg,#ffffff26,transparent 44%,#ffffff08),${tint}`;
+        const baseFilter = `blur(${blur}px) saturate(155%)`;
+        layer.style.webkitBackdropFilter = baseFilter;
+        layer.style.backdropFilter = baseFilter;
+
+        const clip = document.createElement("span");
+        clip.className = "optic-ripple-clip";
+        const rippleEl = document.createElement("span");
+        rippleEl.className = "optic-ripple";
+        clip.appendChild(rippleEl);
+        layer.appendChild(clip);
+
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.style.position = "absolute"; svg.style.width = "0"; svg.style.height = "0";
+        svg.innerHTML = `<defs><filter id="${filterId}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`;
+        layer.appendChild(svg);
+        host.prepend(layer);
+
+        const feImg = svg.querySelector("feImage");
+        let lastKey = "", tmr = 0;
+        function updateLens() {
+          clearTimeout(tmr);
+          tmr = setTimeout(() => {
+            const w = layer.offsetWidth, h = layer.offsetHeight;
+            if (w < 10 || h < 10 || w * h > 550000) return;
+            const r = Math.min(w / 2, h / 2, parseFloat(getComputedStyle(host).borderTopLeftRadius) || 24);
+            const k = `${w}/${h}/${Math.round(r)}`;
+            if (k === lastKey) return;
+            lastKey = k;
+            feImg.setAttribute("href", buildLensMap(w, h, Math.round(r)));
+            if ("chrome" in window) layer.style.backdropFilter = `${baseFilter} url(#${filterId})`;
+          }, 80);
+        }
+        new ResizeObserver(updateLens).observe(layer);
+        updateLens();
+
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+        host.addEventListener("pointermove", (e) => {
+          if (reduce.matches) return;
+          const b = host.getBoundingClientRect();
+          layer.style.setProperty("--glint", `${((e.clientX - b.left) / b.width) * 100}%`);
+        });
+        let anim;
+        host.addEventListener("click", (e) => {
+          if (reduce.matches || !rippleEl.animate) return;
+          if (!(e.target instanceof Element) || !e.target.closest("button,input")) return;
+          const rect = host.getBoundingClientRect();
+          const tRect = e.target.getBoundingClientRect();
+          const x = e.detail ? e.clientX : tRect.left + tRect.width / 2;
+          const y = e.detail ? e.clientY : tRect.top + tRect.height / 2;
+          if (anim) anim.cancel();
+          rippleEl.style.left = `${((x - rect.left) / rect.width) * 100}%`;
+          rippleEl.style.top = `${((y - rect.top) / rect.height) * 100}%`;
+          anim = rippleEl.animate(
+            [
+              { transform: "translate(-50%,-50%) scale(.08)", opacity: 0.8 },
+              { transform: "translate(-50%,-50%) scale(1.25)", opacity: 0 },
+            ],
+            { duration: 500, easing: "cubic-bezier(.16,.67,.32,1)" }
+          );
+        });
+      });
+    })();
 
     window.addEventListener("resize", resize);
     resize();

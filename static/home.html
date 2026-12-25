@@ -196,31 +196,6 @@
       background: rgba(5, 8, 17, 0.95);
     }
 
-    /* Live Link Preview Strip */
-    .url-preview {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: rgba(232, 199, 134, 0.06);
-      border: 1px dashed rgba(232, 199, 134, 0.30);
-      border-radius: 12px;
-      padding: 10px 14px;
-      margin: 4px 0 14px 0;
-      font-size: 0.8rem;
-    }
-    .url-preview .label {
-      color: var(--muted);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-    }
-    .url-preview .val {
-      font-family: 'Cascadia Code', Consolas, monospace;
-      color: var(--gold);
-      font-size: 0.82rem;
-      word-break: break-all;
-    }
-
     /* Swatch & Style Options (Pure Minimal, No Icons) */
     .options-2 {
       display: grid;
@@ -504,11 +479,6 @@
             </div>
           </div>
 
-          <div class="url-preview">
-            <span class="label">Đường dẫn dự kiến</span>
-            <span class="val" id="urlPreview">mhoang0305.id.vn/v/ten-cua-ban</span>
-          </div>
-
           <div class="grid-2">
             <div class="field">
               <label for="inpTitle">Tiêu đề không gian (tùy chọn)</label>
@@ -708,35 +678,8 @@
     resizeBg();
     requestAnimationFrame(render);
 
-    // Live URL slug preview
     const inpOwner = document.getElementById("inpOwner");
     const inpCustomCode = document.getElementById("inpCustomCode");
-    const urlPreview = document.getElementById("urlPreview");
-
-    function toSlug(str) {
-      return (str || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/g, "d").replace(/Đ/g, "d")
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, "-")
-        .replace(/[^a-z0-9\-]/g, "")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 20);
-    }
-
-    function updateUrlPreview() {
-      const host = window.location.host || "mhoang0305.id.vn";
-      const custom = toSlug(inpCustomCode.value);
-      const ownerSlug = toSlug(inpOwner.value);
-      const slug = custom || (ownerSlug ? `${ownerSlug}-xxxx` : "id-cua-ban");
-      urlPreview.textContent = `${host}/v/${slug}`;
-    }
-    inpOwner.addEventListener("input", updateUrlPreview);
-    inpCustomCode.addEventListener("input", updateUrlPreview);
-    updateUrlPreview();
 
     // Form options state
     let selectedColor = "gold";

@@ -1,8 +1,9 @@
 """
 Pháo Hoa Bờ Sông & Đèn Trời Ước Nguyện Năm Mới — Multi-User FastAPI Server
-- GET /           -> Trang Home & Cài đặt cá nhân hóa để mỗi người tự tạo View riêng
+- GET /           -> Trang Home & Cài đặt cá nhân hóa (DubaiSpire + QuartzRail)
 - GET /v/{code}   -> View pháo hoa & đèn trời ước nguyện riêng theo ID và sở thích đã lưu
-- Hỗ trợ lưu trữ vĩnh viễn bằng PostgreSQL (DATABASE_URL) hoặc spaces_data.json khi chạy local.
+- Lưu trữ vĩnh viễn trên Supabase (khi cấu hình SUPABASE_URL & SUPABASE_KEY),
+  tự động fallback sang spaces_data.json khi chạy local.
 
 Chạy local:
     python server.py
@@ -20,23 +21,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-try:
-    import psycopg
-    from psycopg.rows import dict_row
-except ImportError:
-    psycopg = None
-    dict_row = None
-
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
 SPACES_FILE = BASE_DIR / "spaces_data.json"
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
 
 app = FastAPI(title="Pháo Hoa & Ước Nguyện Năm Mới")
 
@@ -80,6 +77,15 @@ def random_suffix(n: int = 4) -> str:
     return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
 
 
+def merge_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
+    merged = dict(DEFAULT_SETTINGS)
+    if isinstance(raw, dict):
+        for k in DEFAULT_SETTINGS:
+            if k in raw:
+                merged[k] = raw[k]
+    return merged
+
+
 def default_wishes() -> list[dict]:
     return [
         {
@@ -101,64 +107,20 @@ def default_wishes() -> list[dict]:
     ]
 
 
-# ===================== STORAGE LAYER (PostgreSQL OR JSON fallback) =====================
-def use_postgres() -> bool:
-    return bool(DATABASE_URL and psycopg is not None)
+# ===================== STORAGE LAYER (Supabase REST OR local JSON) =====================
+def use_supabase() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_KEY)
 
 
-def pg_conn():
-    url = DATABASE_URL
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    return psycopg.connect(url, row_factory=dict_row)
-
-
-def init_db() -> None:
-    if not use_postgres():
-        return
-    with pg_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                CREATE TABLE IF NOT EXISTS firework_views (
-                    code TEXT PRIMARY KEY,
-                    owner TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    default_text TEXT NOT NULL DEFAULT 'HAPPY NEW YEAR',
-                    settings_json TEXT NOT NULL DEFAULT '{}',
-                    created_at TEXT NOT NULL
-                );
-                ALTER TABLE firework_views ADD COLUMN IF NOT EXISTS settings_json TEXT NOT NULL DEFAULT '{}';
-                CREATE TABLE IF NOT EXISTS firework_wishes (
-                    id TEXT PRIMARY KEY,
-                    view_code TEXT NOT NULL REFERENCES firework_views(code) ON DELETE CASCADE,
-                    sender TEXT NOT NULL,
-                    category TEXT NOT NULL DEFAULT 'special',
-                    message TEXT NOT NULL,
-                    sky_text TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL
-                );
-                """
-            )
-            cur.execute("SELECT 1 FROM firework_views WHERE code = %s", ("tet-2027",))
-            if cur.fetchone() is None:
-                cur.execute(
-                    "INSERT INTO firework_views (code, owner, title, default_text, settings_json, created_at) VALUES (%s,%s,%s,%s,%s,%s)",
-                    (
-                        "tet-2027",
-                        "Cộng đồng",
-                        "Pháo Hoa & Ước Nguyện 2027",
-                        "HAPPY NEW YEAR",
-                        json.dumps(DEFAULT_SETTINGS),
-                        datetime.now().strftime("%d/%m/%Y"),
-                    ),
-                )
-                for w in default_wishes():
-                    cur.execute(
-                        "INSERT INTO firework_wishes (id, view_code, sender, category, message, sky_text, created_at) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        (w["id"], "tet-2027", w["sender"], w["category"], w["message"], w["sky_text"], w["created_at"]),
-                    )
-        conn.commit()
+def sb_headers(extra: Optional[dict[str, str]] = None) -> dict[str, str]:
+    h = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": "application/json",
+    }
+    if extra:
+        h.update(extra)
+    return h
 
 
 def load_spaces_json() -> dict:
@@ -187,37 +149,51 @@ def save_spaces_json(spaces: dict) -> None:
     SPACES_FILE.write_text(json.dumps(spaces, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def merge_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
-    merged = dict(DEFAULT_SETTINGS)
-    if isinstance(raw, dict):
-        for k in DEFAULT_SETTINGS:
-            if k in raw:
-                merged[k] = raw[k]
-    return merged
-
-
-def db_get_view(code: str) -> Optional[dict]:
+async def db_get_view(code: str) -> Optional[dict]:
     key = code.strip().lower()
-    if use_postgres():
-        with pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT code, owner, title, default_text, settings_json, created_at FROM firework_views WHERE code = %s",
-                    (key,),
-                )
-                view = cur.fetchone()
-                if not view:
-                    return None
-                cur.execute(
-                    "SELECT id, sender, category, message, sky_text, created_at FROM firework_wishes WHERE view_code = %s ORDER BY ctid ASC",
-                    (key,),
-                )
-                wishes = cur.fetchall()
-                try:
-                    s_obj = json.loads(view.pop("settings_json", "{}") or "{}")
-                except Exception:
-                    s_obj = {}
-                return {**view, "settings": merge_settings(s_obj), "wishes": wishes}
+    if use_supabase():
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            r_view = await client.get(
+                f"{SUPABASE_URL}/rest/v1/firework_views",
+                params={"code": f"eq.{key}", "select": "code,owner,title,default_text,settings,created_at"},
+                headers=sb_headers(),
+            )
+            r_view.raise_for_status()
+            rows = r_view.json()
+            if not rows:
+                return None
+            view = rows[0]
+
+            r_wishes = await client.get(
+                f"{SUPABASE_URL}/rest/v1/firework_wishes",
+                params={
+                    "view_code": f"eq.{key}",
+                    "select": "id,sender,category,message,sky_text,created_at_label",
+                    "order": "created_at.asc",
+                },
+                headers=sb_headers(),
+            )
+            r_wishes.raise_for_status()
+            wishes = [
+                {
+                    "id": w["id"],
+                    "sender": w["sender"],
+                    "category": w["category"],
+                    "message": w["message"],
+                    "sky_text": w["sky_text"],
+                    "created_at": w.get("created_at_label", ""),
+                }
+                for w in r_wishes.json()
+            ]
+            return {
+                "code": view["code"],
+                "owner": view["owner"],
+                "title": view["title"],
+                "default_text": view["default_text"],
+                "settings": merge_settings(view.get("settings")),
+                "created_at": view.get("created_at", ""),
+                "wishes": wishes,
+            }
 
     spaces = load_spaces_json()
     if key not in spaces:
@@ -227,30 +203,36 @@ def db_get_view(code: str) -> Optional[dict]:
     return {"code": key, **item}
 
 
-def db_view_exists(code: str) -> bool:
-    return db_get_view(code) is not None
+async def db_view_exists(code: str) -> bool:
+    return (await db_get_view(code)) is not None
 
 
-def db_create_view(code: str, owner: str, title: str, default_text: str, settings: dict[str, Any]) -> dict:
-    created_at = datetime.now().strftime("%d/%m/%Y")
+async def db_create_view(code: str, owner: str, title: str, default_text: str, settings: dict[str, Any]) -> dict:
     clean_settings = merge_settings(settings)
-    if use_postgres():
-        with pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO firework_views (code, owner, title, default_text, settings_json, created_at) VALUES (%s,%s,%s,%s,%s,%s)",
-                    (code, owner, title, default_text, json.dumps(clean_settings), created_at),
-                )
-            conn.commit()
-        return {
-            "code": code,
-            "owner": owner,
-            "title": title,
-            "default_text": default_text,
-            "settings": clean_settings,
-            "created_at": created_at,
-            "wishes": [],
-        }
+    if use_supabase():
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.post(
+                f"{SUPABASE_URL}/rest/v1/firework_views",
+                headers=sb_headers({"Prefer": "return=representation"}),
+                json={
+                    "code": code,
+                    "owner": owner,
+                    "title": title,
+                    "default_text": default_text,
+                    "settings": clean_settings,
+                },
+            )
+            res.raise_for_status()
+            row = res.json()[0]
+            return {
+                "code": row["code"],
+                "owner": row["owner"],
+                "title": row["title"],
+                "default_text": row["default_text"],
+                "settings": merge_settings(row.get("settings")),
+                "created_at": row.get("created_at", ""),
+                "wishes": [],
+            }
 
     spaces = load_spaces_json()
     spaces[code] = {
@@ -258,23 +240,31 @@ def db_create_view(code: str, owner: str, title: str, default_text: str, setting
         "title": title,
         "default_text": default_text,
         "settings": clean_settings,
-        "created_at": created_at,
+        "created_at": datetime.now().strftime("%d/%m/%Y"),
         "wishes": [],
     }
     save_spaces_json(spaces)
     return {"code": code, **spaces[code]}
 
 
-def db_add_wish(code: str, wish: dict) -> dict:
+async def db_add_wish(code: str, wish: dict) -> dict:
     key = code.strip().lower()
-    if use_postgres():
-        with pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO firework_wishes (id, view_code, sender, category, message, sky_text, created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (wish["id"], key, wish["sender"], wish["category"], wish["message"], wish["sky_text"], wish["created_at"]),
-                )
-            conn.commit()
+    if use_supabase():
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.post(
+                f"{SUPABASE_URL}/rest/v1/firework_wishes",
+                headers=sb_headers({"Prefer": "return=minimal"}),
+                json={
+                    "id": wish["id"],
+                    "view_code": key,
+                    "sender": wish["sender"],
+                    "category": wish["category"],
+                    "message": wish["message"],
+                    "sky_text": wish["sky_text"],
+                    "created_at_label": wish["created_at"],
+                },
+            )
+            res.raise_for_status()
         return wish
 
     spaces = load_spaces_json()
@@ -283,15 +273,17 @@ def db_add_wish(code: str, wish: dict) -> dict:
     return wish
 
 
-def db_delete_wish(code: str, wish_id: str) -> bool:
+async def db_delete_wish(code: str, wish_id: str) -> bool:
     key = code.strip().lower()
-    if use_postgres():
-        with pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("DELETE FROM firework_wishes WHERE view_code = %s AND id = %s", (key, wish_id))
-                deleted = cur.rowcount > 0
-            conn.commit()
-        return deleted
+    if use_supabase():
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.delete(
+                f"{SUPABASE_URL}/rest/v1/firework_wishes",
+                params={"view_code": f"eq.{key}", "id": f"eq.{wish_id}"},
+                headers=sb_headers({"Prefer": "return=representation"}),
+            )
+            res.raise_for_status()
+            return len(res.json()) > 0
 
     spaces = load_spaces_json()
     if key not in spaces:
@@ -303,12 +295,6 @@ def db_delete_wish(code: str, wish_id: str) -> bool:
     spaces[key]["wishes"] = new_list
     save_spaces_json(spaces)
     return True
-
-
-@app.on_event("startup")
-async def on_startup():
-    if use_postgres():
-        init_db()
 
 
 # ===================== API SCHEMAS & ROUTES =====================
@@ -338,9 +324,14 @@ async def view_page(code: str):
     return FileResponse(STATIC_DIR / "fireworks.html")
 
 
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "storage": "supabase" if use_supabase() else "local_json"}
+
+
 @app.get("/api/views/{code}")
 async def get_view(code: str):
-    view = db_get_view(code)
+    view = await db_get_view(code)
     if not view:
         raise HTTPException(status_code=404, detail="Không tìm thấy view với ID này")
     return view
@@ -352,22 +343,22 @@ async def create_view(payload: CreateViewPayload):
     if payload.custom_code.strip():
         base = slugify_code(payload.custom_code)
         code = base
-        if db_view_exists(code):
+        if await db_view_exists(code):
             code = f"{base}-{random_suffix(4)}"
     else:
         base = slugify_code(owner)
         code = f"{base}-{random_suffix(4)}"
-        while db_view_exists(code):
+        while await db_view_exists(code):
             code = f"{base}-{random_suffix(5)}"
 
     title = payload.title.strip() or f"Đêm Pháo Hoa của {owner}"
     default_text = payload.default_text.strip() or "HAPPY NEW YEAR"
-    return db_create_view(code, owner, title, default_text, payload.settings)
+    return await db_create_view(code, owner, title, default_text, payload.settings)
 
 
 @app.post("/api/views/{code}/wishes")
 async def add_wish_to_view(code: str, payload: NewYearWishPayload):
-    if not db_view_exists(code):
+    if not await db_view_exists(code):
         raise HTTPException(status_code=404, detail="Không tìm thấy view với ID này")
 
     wish = {
@@ -378,13 +369,13 @@ async def add_wish_to_view(code: str, payload: NewYearWishPayload):
         "sky_text": payload.sky_text.strip(),
         "created_at": datetime.now().strftime("%d/%m %H:%M"),
     }
-    db_add_wish(code, wish)
+    await db_add_wish(code, wish)
     return {"wish": wish}
 
 
 @app.delete("/api/views/{code}/wishes/{wish_id}")
 async def delete_wish_from_view(code: str, wish_id: str):
-    if not db_delete_wish(code, wish_id):
+    if not await db_delete_wish(code, wish_id):
         raise HTTPException(status_code=404, detail="Không tìm thấy ước nguyện")
     return {"deleted": wish_id}
 

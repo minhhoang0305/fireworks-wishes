@@ -468,7 +468,8 @@
       </div>
     </div>
     <div class="nav-right">
-      <button class="btn" id="btnShareLink" title="Sao chép đường dẫn chia sẻ view này">🔗 <span id="shareCodePill">tet-2027</span></button>
+      <button class="btn" id="btnShareLink" title="Sao chép đường dẫn chia sẻ view này">🔗 ID: <span id="shareCodePill">tet-2027</span></button>
+      <button class="btn" id="btnOpenCreateModal">✨ Tạo View Riêng</button>
       <button class="btn" id="btnOpenBook">📜 Sổ Ước Nguyện <span class="count-pill" id="nyCount">0</span></button>
       <button class="btn primary" id="btnOpenWish">🏮 Gửi Ước Nguyện</button>
     </div>
@@ -619,6 +620,57 @@
     </div>
   </aside>
 
+  <!-- Create Personal View Modal -->
+  <div class="modal-overlay" id="createViewModal">
+    <div class="wish-modal">
+      <div class="wish-modal-head">
+        <span>✨ Tạo View Pháo Hoa &amp; ID Riêng</span>
+        <button class="icon-close" id="btnCloseCreateModal">✕</button>
+      </div>
+      <div id="createStepForm">
+        <p style="font-size:0.82rem; color:#9eb5cf; margin-bottom:12px; line-height:1.5;">
+          Mỗi người tạo sẽ nhận được một <b>ID riêng</b> và đường dẫn độc lập (<code>/v/id-cua-ban</code>) để gửi cho bạn bè cùng thả đèn trời ước nguyện.
+        </p>
+        <form class="ny-form" id="modalCreateForm">
+          <div class="ny-field">
+            <label for="mOwner">Tên của bạn *</label>
+            <input id="mOwner" type="text" maxlength="36" placeholder="VD: Minh Hoàng" required />
+          </div>
+          <div class="ny-field">
+            <label for="mTitle">Tiêu đề trang (tùy chọn)</label>
+            <input id="mTitle" type="text" maxlength="56" placeholder="VD: Đêm Pháo Hoa 2027 của Hoàng" />
+          </div>
+          <div class="ny-field">
+            <label for="mCustomId">ID riêng mong muốn (tùy chọn)</label>
+            <input id="mCustomId" type="text" maxlength="22" placeholder="VD: hoang2027 (để trống để tự tạo ID)" />
+          </div>
+          <div class="ny-field">
+            <label for="mDefText">Chữ pháo hoa mặc định (tùy chọn)</label>
+            <input id="mDefText" type="text" maxlength="26" placeholder="VD: HAPPY NEW YEAR 2027" value="HAPPY NEW YEAR" />
+          </div>
+          <button type="submit" class="btn primary" style="justify-content:center; padding:11px 16px;">
+            🚀 Tạo View &amp; Lấy ID Riêng
+          </button>
+        </form>
+      </div>
+
+      <div id="createStepSuccess" style="display:none; text-align:center;">
+        <div style="font-size:44px; margin-bottom:8px;">🎉</div>
+        <h3 style="color:#fff6dc; margin-bottom:6px; font-family:'Playfair Display',serif;">Đã tạo View riêng thành công!</h3>
+        <p style="font-size:0.82rem; color:#9eb5cf; margin-bottom:12px;">Gửi ID hoặc đường dẫn bên dưới cho bạn bè:</p>
+        <div style="background:rgba(5,10,20,0.8); border:1px solid rgba(247,208,112,0.45); border-radius:12px; padding:12px; margin-bottom:14px;">
+          <div style="font-size:0.75rem; color:#9eb5cf;">ID RIÊNG CỦA BẠN</div>
+          <div id="createdIdDisplay" style="font-size:1.25rem; font-weight:700; color:#f7d070; font-family:Consolas,monospace; margin:4px 0 8px 0;"></div>
+          <div id="createdUrlDisplay" style="font-size:0.8rem; color:#8be9fd; word-break:break-all;"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn primary" id="btnCopyCreatedUrl" style="flex:1; justify-content:center;">📋 Sao chép Link</button>
+          <button type="button" class="btn" id="btnEnterCreatedView" style="flex:1; justify-content:center;">🎆 Vào View Ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- New Year Wish Modal -->
   <div class="modal-overlay" id="nyModal">
     <div class="wish-modal">
@@ -675,6 +727,12 @@
     const shareCodePill = document.getElementById("shareCodePill");
     const menuCodeLabel = document.getElementById("menuCodeLabel");
     const createViewForm = document.getElementById("createViewForm");
+    const createViewModal = document.getElementById("createViewModal");
+    const createStepForm = document.getElementById("createStepForm");
+    const createStepSuccess = document.getElementById("createStepSuccess");
+    const modalCreateForm = document.getElementById("modalCreateForm");
+    const createdIdDisplay = document.getElementById("createdIdDisplay");
+    const createdUrlDisplay = document.getElementById("createdUrlDisplay");
 
     // Detect active view code from /v/<code> or ?view=<code>
     function detectInitialViewCode() {
@@ -1648,6 +1706,51 @@
 
     document.getElementById("btnShareLink").addEventListener("click", copyShareUrl);
     document.getElementById("btnMenuCopyLink").addEventListener("click", copyShareUrl);
+
+    function openCreateViewModal() {
+      createStepForm.style.display = "block";
+      createStepSuccess.style.display = "none";
+      createViewModal.classList.add("open");
+    }
+    document.getElementById("btnOpenCreateModal").addEventListener("click", openCreateViewModal);
+    document.getElementById("btnCloseCreateModal").addEventListener("click", () => createViewModal.classList.remove("open"));
+    document.getElementById("btnEnterCreatedView").addEventListener("click", () => createViewModal.classList.remove("open"));
+    createViewModal.addEventListener("click", (e) => {
+      if (e.target === createViewModal) createViewModal.classList.remove("open");
+    });
+    document.getElementById("btnCopyCreatedUrl").addEventListener("click", copyShareUrl);
+
+    modalCreateForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const owner = document.getElementById("mOwner").value.trim();
+      const title = document.getElementById("mTitle").value.trim();
+      const custom_code = document.getElementById("mCustomId").value.trim();
+      const default_text = document.getElementById("mDefText").value.trim() || "HAPPY NEW YEAR";
+      if (!owner) return;
+
+      try {
+        const res = await fetch("/api/views", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ owner, title, custom_code, default_text }),
+        });
+        if (res.ok) {
+          const created = await res.json();
+          modalCreateForm.reset();
+          await loadView(created.code, true);
+          launchTextFirework(owner.toUpperCase(), "gold");
+          const fullUrl = `${window.location.origin}/v/${encodeURIComponent(created.code)}`;
+          createdIdDisplay.textContent = created.code;
+          createdUrlDisplay.textContent = fullUrl;
+          createStepForm.style.display = "none";
+          createStepSuccess.style.display = "block";
+        } else {
+          showToast("Không tạo được view mới, hãy thử lại!");
+        }
+      } catch {
+        showToast("Lỗi kết nối server!");
+      }
+    });
 
     createViewForm.addEventListener("submit", async (e) => {
       e.preventDefault();

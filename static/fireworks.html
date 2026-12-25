@@ -462,6 +462,7 @@
   <header class="top-bar">
     <div style="display:flex; align-items:center; gap:10px; pointer-events:auto;">
       <button class="btn" id="btnToggleMenu" title="Mở thanh Menu & Cài đặt">☰ Menu</button>
+      <a href="/" class="btn" title="Về trang chủ tạo View mới">🏠 Home</a>
       <div class="brand" id="brandPill">
         <h1 id="viewTitle">🎆 Pháo Hoa &amp; Ước Nguyện 2027</h1>
         <span id="viewSub">Nhấn lên bầu trời để bắn pháo hoa</span>
@@ -1684,12 +1685,42 @@
       menuCodeLabel.textContent = currentViewCode;
       if (currentViewData.default_text) inputFireText.value = currentViewData.default_text;
 
+      // Apply personal saved settings for this View ID!
+      const s = currentViewData.settings || {};
+      if (s.color_theme) selectTextColor.value = s.color_theme;
+      if (s.render_style !== undefined) {
+        asciiMode = s.render_style === "ascii";
+        chkAscii.checked = asciiMode;
+      }
+      if (typeof s.sparkle_level === "number") {
+        sparkleLevel = s.sparkle_level / 100;
+        rngSparkle.value = String(s.sparkle_level);
+        lblSparkle.textContent = `${s.sparkle_level}%`;
+      }
+      if (typeof s.auto_rate === "number") {
+        autoInterval = s.auto_rate;
+        rngRate.value = String(s.auto_rate);
+        lblRate.textContent = `${s.auto_rate.toFixed(1)}s`;
+      }
+      if (typeof s.show_lanterns === "boolean") {
+        showLanterns = s.show_lanterns;
+        chkLanterns.checked = showLanterns;
+      }
+      if (typeof s.sound_on === "boolean") {
+        soundOn = s.sound_on;
+        chkSound.checked = soundOn;
+      }
+
       lanterns = [];
       savedWishes.slice(-14).forEach((w) => spawnLantern(w, false, false));
       renderWishBook();
 
       if (celebrate) {
-        launchGrandShell(W * 0.5, HORIZON * 0.30);
+        if (currentViewData.default_text) {
+          launchTextFirework(currentViewData.default_text, s.color_theme || "gold");
+        } else {
+          launchGrandShell(W * 0.5, HORIZON * 0.30);
+        }
       }
       return true;
     }

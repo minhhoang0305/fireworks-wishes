@@ -1,8 +1,8 @@
 """
 Pháo Hoa Bờ Sông & Đèn Trời Ước Nguyện Năm Mới — Multi-User FastAPI Server
-- Mỗi người dùng có thể tự tạo 1 View riêng với ID duy nhất (/v/<id-rieng>)
-- Hỗ trợ lưu trữ vĩnh viễn bằng PostgreSQL (khi cấu hình biến môi trường DATABASE_URL
-  từ Render / Supabase / Neon), tự động fallback sang spaces_data.json khi chạy local.
+- GET /           -> Trang Home & Cài đặt cá nhân hóa để mỗi người tự tạo View riêng
+- GET /v/{code}   -> View pháo hoa & đèn trời ước nguyện riêng theo ID và sở thích đã lưu
+- Hỗ trợ lưu trữ vĩnh viễn bằng PostgreSQL (DATABASE_URL) hoặc spaces_data.json khi chạy local.
 
 Chạy local:
     python server.py
@@ -18,7 +18,7 @@ import string
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -50,6 +50,17 @@ async def no_cache_static(request: Request, call_next):
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+DEFAULT_SETTINGS = {
+    "color_theme": "gold",
+    "render_style": "hd",
+    "sparkle_level": 120,
+    "auto_rate": 3.5,
+    "auto_launch": True,
+    "show_lanterns": True,
+    "sound_on": False,
+}
 
 
 def slugify_code(text: str) -> str:
@@ -114,8 +125,10 @@ def init_db() -> None:
                     owner TEXT NOT NULL,
                     title TEXT NOT NULL,
                     default_text TEXT NOT NULL DEFAULT 'HAPPY NEW YEAR',
+                    settings_json TEXT NOT NULL DEFAULT '{}',
                     created_at TEXT NOT NULL
                 );
+                ALTER TABLE firework_views ADD COLUMN IF NOT EXISTS settings_json TEXT NOT NULL DEFAULT '{}';
                 CREATE TABLE IF NOT EXISTS firework_wishes (
                     id TEXT PRIMARY KEY,
                     view_code TEXT NOT NULL REFERENCES firework_views(code) ON DELETE CASCADE,
@@ -130,8 +143,15 @@ def init_db() -> None:
             cur.execute("SELECT 1 FROM firework_views WHERE code = %s", ("tet-2027",))
             if cur.fetchone() is None:
                 cur.execute(
-                    "INSERT INTO firework_views (code, owner, title, default_text, created_at) VALUES (%s,%s,%s,%s,%s)",
-                    ("tet-2027", "Cộng đồng", "Pháo Hoa & Ước Nguyện 2027", "HAPPY NEW YEAR", datetime.now().strftime("%d/%m/%Y")),
+                    "INSERT INTO firework_views (code, owner, title, default_text, settings_json, created_at) VALUES (%s,%s,%s,%s,%s,%s)",
+                    (
+                        "tet-2027",
+                        "Cộng đồng",
+                        "Pháo Hoa & Ước Nguyện 2027",
+                        "HAPPY NEW YEAR",
+                        json.dumps(DEFAULT_SETTINGS),
+                        datetime.now().strftime("%d/%m/%Y"),
+                    ),
                 )
                 for w in default_wishes():
                     cur.execute(
@@ -154,6 +174,7 @@ def load_spaces_json() -> dict:
             "owner": "Cộng đồng",
             "title": "Pháo Hoa & Ước Nguyện 2027",
             "default_text": "HAPPY NEW YEAR",
+            "settings": dict(DEFAULT_SETTINGS),
             "created_at": datetime.now().strftime("%d/%m/%Y"),
             "wishes": default_wishes(),
         }
@@ -166,12 +187,24 @@ def save_spaces_json(spaces: dict) -> None:
     SPACES_FILE.write_text(json.dumps(spaces, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def merge_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
+    merged = dict(DEFAULT_SETTINGS)
+    if isinstance(raw, dict):
+        for k in DEFAULT_SETTINGS:
+            if k in raw:
+                merged[k] = raw[k]
+    return merged
+
+
 def db_get_view(code: str) -> Optional[dict]:
     key = code.strip().lower()
     if use_postgres():
         with pg_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT code, owner, title, default_text, created_at FROM firework_views WHERE code = %s", (key,))
+                cur.execute(
+                    "SELECT code, owner, title, default_text, settings_json, created_at FROM firework_views WHERE code = %s",
+                    (key,),
+                )
                 view = cur.fetchone()
                 if not view:
                     return None
@@ -180,34 +213,51 @@ def db_get_view(code: str) -> Optional[dict]:
                     (key,),
                 )
                 wishes = cur.fetchall()
-                return {**view, "wishes": wishes}
+                try:
+                    s_obj = json.loads(view.pop("settings_json", "{}") or "{}")
+                except Exception:
+                    s_obj = {}
+                return {**view, "settings": merge_settings(s_obj), "wishes": wishes}
+
     spaces = load_spaces_json()
     if key not in spaces:
         return None
-    return {"code": key, **spaces[key]}
+    item = dict(spaces[key])
+    item["settings"] = merge_settings(item.get("settings"))
+    return {"code": key, **item}
 
 
 def db_view_exists(code: str) -> bool:
     return db_get_view(code) is not None
 
 
-def db_create_view(code: str, owner: str, title: str, default_text: str) -> dict:
+def db_create_view(code: str, owner: str, title: str, default_text: str, settings: dict[str, Any]) -> dict:
     created_at = datetime.now().strftime("%d/%m/%Y")
+    clean_settings = merge_settings(settings)
     if use_postgres():
         with pg_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO firework_views (code, owner, title, default_text, created_at) VALUES (%s,%s,%s,%s,%s)",
-                    (code, owner, title, default_text, created_at),
+                    "INSERT INTO firework_views (code, owner, title, default_text, settings_json, created_at) VALUES (%s,%s,%s,%s,%s,%s)",
+                    (code, owner, title, default_text, json.dumps(clean_settings), created_at),
                 )
             conn.commit()
-        return {"code": code, "owner": owner, "title": title, "default_text": default_text, "created_at": created_at, "wishes": []}
+        return {
+            "code": code,
+            "owner": owner,
+            "title": title,
+            "default_text": default_text,
+            "settings": clean_settings,
+            "created_at": created_at,
+            "wishes": [],
+        }
 
     spaces = load_spaces_json()
     spaces[code] = {
         "owner": owner,
         "title": title,
         "default_text": default_text,
+        "settings": clean_settings,
         "created_at": created_at,
         "wishes": [],
     }
@@ -267,6 +317,7 @@ class CreateViewPayload(BaseModel):
     title: str = Field("", max_length=60)
     custom_code: str = Field("", max_length=24)
     default_text: str = Field("HAPPY NEW YEAR", max_length=26)
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class NewYearWishPayload(BaseModel):
@@ -278,8 +329,8 @@ class NewYearWishPayload(BaseModel):
 
 
 @app.get("/")
-async def index():
-    return FileResponse(STATIC_DIR / "fireworks.html")
+async def home_page():
+    return FileResponse(STATIC_DIR / "home.html")
 
 
 @app.get("/v/{code}")
@@ -311,7 +362,7 @@ async def create_view(payload: CreateViewPayload):
 
     title = payload.title.strip() or f"Đêm Pháo Hoa của {owner}"
     default_text = payload.default_text.strip() or "HAPPY NEW YEAR"
-    return db_create_view(code, owner, title, default_text)
+    return db_create_view(code, owner, title, default_text, payload.settings)
 
 
 @app.post("/api/views/{code}/wishes")

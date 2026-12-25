@@ -648,22 +648,11 @@
           </p>
 
           <form id="homeCreateForm">
-            <div class="sec-kicker">01 — Thông tin &amp; mã định danh</div>
+            <div class="sec-kicker">01 — Thông tin</div>
             <div class="grid-2">
               <div class="field">
                 <label for="inpOwner">Tên của bạn</label>
                 <input id="inpOwner" type="text" maxlength="36" placeholder="Ví dụ: Minh Hoàng" required />
-              </div>
-              <div class="field">
-                <label for="inpCustomCode">ID riêng (tùy chọn)</label>
-                <input id="inpCustomCode" type="text" maxlength="22" placeholder="Ví dụ: hoang2027" />
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="inpTitle">Tiêu đề không gian (tùy chọn)</label>
-                <input id="inpTitle" type="text" maxlength="56" placeholder="Đêm Giao Thừa của Hoàng" />
               </div>
               <div class="field">
                 <label for="inpText">Dòng chữ pháo hoa mở màn</label>
@@ -691,27 +680,10 @@
               </button>
             </div>
 
-            <div class="sec-kicker">03 — Phong cách &amp; nhịp điệu</div>
+            <div class="sec-kicker">03 — Phong cách hiển thị</div>
             <div class="options-2" id="styleGrid">
               <button type="button" class="opt-btn active" data-style="hd">Ánh sáng HD mượt</button>
               <button type="button" class="opt-btn" data-style="ascii">Nghệ thuật ký tự ASCII</button>
-            </div>
-
-            <div class="grid-2">
-              <div class="slider-card">
-                <div class="slider-head">
-                  <span>Độ lấp lánh kim tuyến</span>
-                  <strong id="valSparkle">120%</strong>
-                </div>
-                <input type="range" id="rngSparkle" min="50" max="180" step="10" value="120" />
-              </div>
-              <div class="slider-card">
-                <div class="slider-head">
-                  <span>Nhịp tự động bắn</span>
-                  <strong id="valRate">3.5 giây</strong>
-                </div>
-                <input type="range" id="rngRate" min="2.0" max="5.5" step="0.5" value="3.5" />
-              </div>
             </div>
 
             <div class="grid-2" style="margin-bottom:16px;">
@@ -967,15 +939,6 @@
       });
     });
 
-    const rngSparkle = document.getElementById("rngSparkle");
-    const rngRate = document.getElementById("rngRate");
-    rngSparkle.addEventListener("input", () => {
-      document.getElementById("valSparkle").textContent = `${rngSparkle.value}%`;
-    });
-    rngRate.addEventListener("input", () => {
-      document.getElementById("valRate").textContent = `${Number(rngRate.value).toFixed(1)} giây`;
-    });
-
     document.getElementById("homeCreateForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("createErr");
@@ -990,14 +953,14 @@
 
       const payload = {
         owner,
-        title: document.getElementById("inpTitle").value.trim(),
-        custom_code: document.getElementById("inpCustomCode").value.trim(),
+        title: "",
+        custom_code: "",
         default_text: document.getElementById("inpText").value.trim() || "HAPPY NEW YEAR",
         settings: {
           color_theme: selectedColor,
           render_style: selectedStyle,
-          sparkle_level: Number(rngSparkle.value),
-          auto_rate: Number(rngRate.value),
+          sparkle_level: 120,
+          auto_rate: 3.5,
           auto_launch: true,
           show_lanterns: document.getElementById("chkLanterns").checked,
           sound_on: document.getElementById("chkSound").checked,
